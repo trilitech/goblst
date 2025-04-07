@@ -51,21 +51,28 @@ func runInParallel(n int, fn func(i int) error) error {
 type Scheme int
 
 const (
-	Basic Scheme = iota
+	Basic Scheme = 1 + iota
 	Augmentation
+	ProofOfPossession
 )
 
 func (Scheme) HashFunc() crypto.Hash {
 	return 0
 }
 
-func (s Scheme) SuiteG(g int) []byte {
+func (s Scheme) Tag(g int) []byte {
 	switch s {
 	case Basic:
-		return []byte(fmt.Sprintf("BLS_SIG_BLS12381G%d_XMD:SHA-256_SSWU_RO_NUL_", g))
+		return fmt.Appendf(nil, "BLS_SIG_BLS12381G%d_XMD:SHA-256_SSWU_RO_NUL_", g)
 	case Augmentation:
-		return []byte(fmt.Sprintf("BLS_SIG_BLS12381G%d_XMD:SHA-256_SSWU_RO_AUG_", g))
+		return fmt.Appendf(nil, "BLS_SIG_BLS12381G%d_XMD:SHA-256_SSWU_RO_AUG_", g)
+	case ProofOfPossession:
+		return fmt.Appendf(nil, "BLS_SIG_BLS12381G%d_XMD:SHA-256_SSWU_RO_POP_", g)
 	default:
-		return make([]byte, 0)
+		panic("unknown scheme")
 	}
+}
+
+func ProofOfPossessionTag(g int) []byte {
+	return fmt.Appendf(nil, "BLS_POP_BLS12381G%d_XMD:SHA-256_SSWU_RO_POP_", g)
 }

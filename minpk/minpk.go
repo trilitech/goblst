@@ -58,29 +58,43 @@ func PrivateKeyFromBytes(data []byte) (*PrivateKey, error) {
 	}
 }
 
-func Sign(priv *PrivateKey, digest []byte, scheme blst.Scheme) *Signature {
+func Sign(priv *PrivateKey, msg []byte, scheme blst.Scheme) *Signature {
 	var aug []byte
 	if scheme == blst.Augmentation {
 		aug = priv.PublicKey().Bytes()
 	}
-	hash := blst.HashToP2(digest, scheme.SuiteG(2), aug)
-	return (*Signature)((*blst.Scalar)(priv).SignInG1Affine(hash))
+	point := blst.HashToP2(msg, scheme.Tag(2), aug)
+	return (*Signature)((*blst.Scalar)(priv).SignInG1Affine(point))
 }
 
-func Verify(pub *PublicKey, digest []byte, sig *Signature, scheme blst.Scheme) error {
-	return sig.Verify(pub, digest, scheme)
+func Prove(priv *PrivateKey) *Signature {
+	pub := priv.PublicKey().Bytes()
+	point := blst.HashToP2(pub, blst.ProofOfPossessionTag(2), nil)
+	return (*Signature)((*blst.Scalar)(priv).SignInG1Affine(point))
+}
+
+func Verify(pub *PublicKey, msg []byte, sig *Signature, scheme blst.Scheme) error {
+	return sig.Verify(pub, msg, scheme)
+}
+
+func VerifyProof(pub *PublicKey, sig *Signature) error {
+	return sig.VerifyProof(pub)
 }
 
 func AggregateVerify(items []*PubDigestPair, sig *Signature, scheme blst.Scheme) error {
 	return sig.AggregateVerify(items, scheme)
 }
 
-func (priv *PrivateKey) Sign(rand io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
+func (priv *PrivateKey) Sign(rand io.Reader, msg []byte, opts crypto.SignerOpts) ([]byte, error) {
 	scheme := blst.Basic
 	if s, ok := opts.(blst.Scheme); ok {
 		scheme = s
 	}
-	return Sign(priv, digest, scheme).Bytes(), nil
+	return Sign(priv, msg, scheme).Bytes(), nil
+}
+
+func (priv *PrivateKey) Prove() *Signature {
+	return Prove(priv)
 }
 
 func (priv *PrivateKey) PublicKey() *PublicKey {
@@ -168,12 +182,16 @@ func (sig *Signature) IsValid() error {
 	}
 }
 
-func (sig *Signature) Verify(pub *PublicKey, digest []byte, scheme blst.Scheme) error {
+func (sig *Signature) Verify(pub *PublicKey, msg []byte, scheme blst.Scheme) error {
 	var aug []byte
 	if scheme == blst.Augmentation {
 		aug = pub.Bytes()
 	}
-	return (*blst.P2Affine)(sig).CoreVerify(true, (*blst.P1Affine)(pub), true, digest, true, scheme.SuiteG(2), aug)
+	return (*blst.P2Affine)(sig).CoreVerify(true, (*blst.P1Affine)(pub), true, msg, true, scheme.Tag(2), aug)
+}
+
+func (sig *Signature) VerifyProof(pub *PublicKey) error {
+	return (*blst.P2Affine)(sig).CoreVerify(true, (*blst.P1Affine)(pub), true, pub.Bytes(), true, blst.ProofOfPossessionTag(2), nil)
 }
 
 func AggregateSignatures(sigs []*Signature) (*Signature, error) {
@@ -243,5 +261,5 @@ func (sig *Signature) AggregateVerify(items []*PubDigestPair, scheme blst.Scheme
 		pairs:  items,
 		scheme: scheme,
 	}
-	return (*blst.P2Affine)(sig).CoreAggregateVerify(true, pairs, true, true, scheme.SuiteG(2))
+	return (*blst.P2Affine)(sig).CoreAggregateVerify(true, pairs, true, true, scheme.Tag(2))
 }

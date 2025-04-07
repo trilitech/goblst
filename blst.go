@@ -455,7 +455,7 @@ func (p *P1) AddOrDoubleAffine(other *P1Affine) {
 	C.blst_p1_add_or_double_affine((*p1)(p), (*p1)(p), (*p1Affine)(other))
 }
 
-func HashToP1(digest, suite, aug []byte) *P1 {
+func HashToP1(msg, suite, aug []byte) *P1 {
 	var (
 		q p1
 		a *byte
@@ -463,13 +463,13 @@ func HashToP1(digest, suite, aug []byte) *P1 {
 	if len(aug) != 0 {
 		a = &aug[0]
 	}
-	C.blst_hash_to_g1(&q, (*C.uint8_t)(&digest[0]), C.size_t(len(digest)),
+	C.blst_hash_to_g1(&q, (*C.uint8_t)(&msg[0]), C.size_t(len(msg)),
 		(*C.uint8_t)(&suite[0]), C.size_t(len(suite)),
 		(*C.uint8_t)(a), C.size_t(len(aug)))
 	return (*P1)(&q)
 }
 
-func EncodeToP1(digest, suite, aug []byte) *P1 {
+func EncodeToP1(msg, suite, aug []byte) *P1 {
 	var (
 		q p1
 		a *byte
@@ -477,7 +477,7 @@ func EncodeToP1(digest, suite, aug []byte) *P1 {
 	if len(aug) != 0 {
 		a = &aug[0]
 	}
-	C.blst_encode_to_g1(&q, (*C.uint8_t)(&digest[0]), C.size_t(len(digest)),
+	C.blst_encode_to_g1(&q, (*C.uint8_t)(&msg[0]), C.size_t(len(msg)),
 		(*C.uint8_t)(&suite[0]), C.size_t(len(suite)),
 		(*C.uint8_t)(a), C.size_t(len(aug)))
 	return (*P1)(&q)
@@ -515,7 +515,7 @@ func (p *P2) AddOrDoubleAffine(other *P2Affine) {
 	C.blst_p2_add_or_double_affine((*p2)(p), (*p2)(p), (*p2Affine)(other))
 }
 
-func HashToP2(digest, suite, aug []byte) *P2 {
+func HashToP2(msg, suite, aug []byte) *P2 {
 	var (
 		q p2
 		a *byte
@@ -523,13 +523,13 @@ func HashToP2(digest, suite, aug []byte) *P2 {
 	if len(aug) != 0 {
 		a = &aug[0]
 	}
-	C.blst_hash_to_g2(&q, (*C.uint8_t)(&digest[0]), C.size_t(len(digest)),
+	C.blst_hash_to_g2(&q, (*C.uint8_t)(&msg[0]), C.size_t(len(msg)),
 		(*C.uint8_t)(&suite[0]), C.size_t(len(suite)),
 		(*C.uint8_t)(a), C.size_t(len(aug)))
 	return (*P2)(&q)
 }
 
-func EncodeToP2(digest, suite, aug []byte) *P2 {
+func EncodeToP2(msg, suite, aug []byte) *P2 {
 	var (
 		q p2
 		a *byte
@@ -537,7 +537,7 @@ func EncodeToP2(digest, suite, aug []byte) *P2 {
 	if len(aug) != 0 {
 		a = &aug[0]
 	}
-	C.blst_encode_to_g2(&q, (*C.uint8_t)(&digest[0]), C.size_t(len(digest)),
+	C.blst_encode_to_g2(&q, (*C.uint8_t)(&msg[0]), C.size_t(len(msg)),
 		(*C.uint8_t)(&suite[0]), C.size_t(len(suite)),
 		(*C.uint8_t)(a), C.size_t(len(aug)))
 	return (*P2)(&q)
