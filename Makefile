@@ -7,4 +7,5 @@ vendor:
 	rm -r blst
 	git clone https://github.com/supranational/blst.git
 	cd blst && git checkout tags/${BLST_VERSION}
-	rm -fr blst/{.git,.github,go.mod,bindings}
+	rm -fr blst/{.git,.github,go.mod}
+	cd blst/bindings && rm -r c# emscripten go java node.js python rust
