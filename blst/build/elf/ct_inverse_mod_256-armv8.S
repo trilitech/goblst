@@ -1,24 +1,38 @@
+#if defined(__ARM_FEATURE_PAC_DEFAULT) && __ARM_FEATURE_PAC_DEFAULT==2
+# define PACI_HINT 27
+# define AUTI_HINT 31
+#else
+# define PACI_HINT 25
+# define AUTI_HINT 29
+#endif
+
 .text
 
 .globl	ct_inverse_mod_256
+.hidden	ct_inverse_mod_256
 .type	ct_inverse_mod_256, %function
 .align	5
 ct_inverse_mod_256:
-	.inst	0xd503233f
-	stp	x29, x30, [sp,#-80]!
+	hint	#PACI_HINT
+	stp	x29, x30, [sp,#-10*__SIZEOF_POINTER__]!
 	add	x29, sp, #0
-	stp	x19, x20, [sp,#16]
-	stp	x21, x22, [sp,#32]
-	stp	x23, x24, [sp,#48]
-	stp	x25, x26, [sp,#64]
+	stp	x19, x20, [sp,#2*__SIZEOF_POINTER__]
+	stp	x21, x22, [sp,#4*__SIZEOF_POINTER__]
+	stp	x23, x24, [sp,#6*__SIZEOF_POINTER__]
+	stp	x25, x26, [sp,#8*__SIZEOF_POINTER__]
 	sub	sp, sp, #1040
 
 	ldp	x4, x5, [x1,#8*0]
 	ldp	x6, x7, [x1,#8*2]
 
+#ifdef	__CHERI_PURE_CAPABILITY__
+	add	x1,sp,#16+511
+	alignd	c1,c1,#9
+#else
 	add	x1, sp, #16+511	// find closest 512-byte-aligned spot
 	and	x1, x1, #-512	// in the frame...
-	str	x0, [sp]
+#endif
+	str	x0, [sp]		// offload out_ptr
 
 	ldp	x8, x9, [x2,#8*0]
 	ldp	x10, x11, [x2,#8*2]
@@ -32,27 +46,36 @@ ct_inverse_mod_256:
 	bl	.Lab_approximation_31_256_loaded
 
 	eor	x0, x1, #256		// pointer to dst |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c0,csp,x0
+#endif
 	bl	__smul_256_n_shift_by_31
 	str	x12,[x0,#8*8]		// initialize |u| with |f0|
 
 	mov	x12, x14			// |f1|
 	mov	x13, x15			// |g1|
-	add	x0, x0, #8*4	// pointer to dst |b|
+	add	x0,x0,#8*4
 	bl	__smul_256_n_shift_by_31
 	str	x12, [x0,#8*9]		// initialize |v| with |f1|
 
 	////////////////////////////////////////// second iteration
 	eor	x1, x1, #256		// flip-flop src |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c1,csp,x1
+#endif
 	bl	__ab_approximation_31_256
 
 	eor	x0, x1, #256		// pointer to dst |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c0,csp,x0
+#endif
 	bl	__smul_256_n_shift_by_31
 	mov	x16, x12			// corrected |f0|
 	mov	x17, x13			// corrected |g0|
 
 	mov	x12, x14			// |f1|
 	mov	x13, x15			// |g1|
-	add	x0, x0, #8*4	// pointer to destination |b|
+	add	x0,x0,#8*4
 	bl	__smul_256_n_shift_by_31
 
 	ldr	x8, [x1,#8*8]		// |u|
@@ -60,329 +83,410 @@ ct_inverse_mod_256:
 	madd	x4, x16, x8, xzr	// |u|*|f0|
 	madd	x4, x17, x9, x4	// |v|*|g0|
 	str	x4, [x0,#8*4]
-	asr	x5, x4, #63		// sign extenstion
+	asr	x5, x4, #63		// sign extension
 	stp	x5, x5, [x0,#8*5]
 	stp	x5, x5, [x0,#8*7]
 
 	madd	x4, x12, x8, xzr	// |u|*|f1|
 	madd	x4, x13, x9, x4	// |v|*|g1|
 	str	x4, [x0,#8*9]
-	asr	x5, x4, #63		// sign extenstion
+	asr	x5, x4, #63		// sign extension
 	stp	x5, x5, [x0,#8*10]
 	stp	x5, x5, [x0,#8*12]
 	eor	x1, x1, #256		// flip-flop src |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c1,csp,x1
+#endif
 	bl	__ab_approximation_31_256
 
 	eor	x0, x1, #256		// pointer to dst |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c0,csp,x0
+#endif
 	bl	__smul_256_n_shift_by_31
 	mov	x16, x12			// corrected |f0|
 	mov	x17, x13			// corrected |g0|
 
 	mov	x12, x14			// |f1|
 	mov	x13, x15			// |g1|
-	add	x0, x0, #8*4	// pointer to destination |b|
+	add	x0,x0,#8*4
 	bl	__smul_256_n_shift_by_31
 
-	add	x0, x0, #8*4	// pointer to destination |u|
+	add	x0,x0,#8*4
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	str	x22, [x0,#8*4]
 
 	mov	x16, x12			// corrected |f1|
 	mov	x17, x13			// corrected |g1|
-	add	x0, x0, #8*5	// pointer to destination |v|
+	add	x0,x0,#8*5
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	stp	x22, x22, [x0,#8*4]
 	stp	x22, x22, [x0,#8*6]
 	eor	x1, x1, #256		// flip-flop src |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c1,csp,x1
+#endif
 	bl	__ab_approximation_31_256
 
 	eor	x0, x1, #256		// pointer to dst |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c0,csp,x0
+#endif
 	bl	__smul_256_n_shift_by_31
 	mov	x16, x12			// corrected |f0|
 	mov	x17, x13			// corrected |g0|
 
 	mov	x12, x14			// |f1|
 	mov	x13, x15			// |g1|
-	add	x0, x0, #8*4	// pointer to destination |b|
+	add	x0,x0,#8*4
 	bl	__smul_256_n_shift_by_31
 
-	add	x0, x0, #8*4	// pointer to destination |u|
+	add	x0,x0,#8*4
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	str	x22, [x0,#8*4]
 
 	mov	x16, x12			// corrected |f1|
 	mov	x17, x13			// corrected |g1|
-	add	x0, x0, #8*5	// pointer to destination |v|
+	add	x0,x0,#8*5
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	stp	x22, x22, [x0,#8*4]
 	stp	x22, x22, [x0,#8*6]
 	eor	x1, x1, #256		// flip-flop src |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c1,csp,x1
+#endif
 	bl	__ab_approximation_31_256
 
 	eor	x0, x1, #256		// pointer to dst |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c0,csp,x0
+#endif
 	bl	__smul_256_n_shift_by_31
 	mov	x16, x12			// corrected |f0|
 	mov	x17, x13			// corrected |g0|
 
 	mov	x12, x14			// |f1|
 	mov	x13, x15			// |g1|
-	add	x0, x0, #8*4	// pointer to destination |b|
+	add	x0,x0,#8*4
 	bl	__smul_256_n_shift_by_31
 
-	add	x0, x0, #8*4	// pointer to destination |u|
+	add	x0,x0,#8*4
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	str	x22, [x0,#8*4]
 
 	mov	x16, x12			// corrected |f1|
 	mov	x17, x13			// corrected |g1|
-	add	x0, x0, #8*5	// pointer to destination |v|
+	add	x0,x0,#8*5
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	stp	x22, x22, [x0,#8*4]
 	stp	x22, x22, [x0,#8*6]
 	eor	x1, x1, #256		// flip-flop src |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c1,csp,x1
+#endif
 	bl	__ab_approximation_31_256
 
 	eor	x0, x1, #256		// pointer to dst |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c0,csp,x0
+#endif
 	bl	__smul_256_n_shift_by_31
 	mov	x16, x12			// corrected |f0|
 	mov	x17, x13			// corrected |g0|
 
 	mov	x12, x14			// |f1|
 	mov	x13, x15			// |g1|
-	add	x0, x0, #8*4	// pointer to destination |b|
+	add	x0,x0,#8*4
 	bl	__smul_256_n_shift_by_31
 
-	add	x0, x0, #8*4	// pointer to destination |u|
+	add	x0,x0,#8*4
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	str	x22, [x0,#8*4]
 
 	mov	x16, x12			// corrected |f1|
 	mov	x17, x13			// corrected |g1|
-	add	x0, x0, #8*5	// pointer to destination |v|
+	add	x0,x0,#8*5
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	stp	x22, x22, [x0,#8*4]
 	stp	x22, x22, [x0,#8*6]
 	eor	x1, x1, #256		// flip-flop src |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c1,csp,x1
+#endif
 	bl	__ab_approximation_31_256
 
 	eor	x0, x1, #256		// pointer to dst |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c0,csp,x0
+#endif
 	bl	__smul_256_n_shift_by_31
 	mov	x16, x12			// corrected |f0|
 	mov	x17, x13			// corrected |g0|
 
 	mov	x12, x14			// |f1|
 	mov	x13, x15			// |g1|
-	add	x0, x0, #8*4	// pointer to destination |b|
+	add	x0,x0,#8*4
 	bl	__smul_256_n_shift_by_31
 
-	add	x0, x0, #8*4	// pointer to destination |u|
+	add	x0,x0,#8*4
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	str	x22, [x0,#8*4]
 
 	mov	x16, x12			// corrected |f1|
 	mov	x17, x13			// corrected |g1|
-	add	x0, x0, #8*5	// pointer to destination |v|
+	add	x0,x0,#8*5
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	stp	x22, x22, [x0,#8*4]
 	stp	x22, x22, [x0,#8*6]
 	eor	x1, x1, #256		// flip-flop src |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c1,csp,x1
+#endif
 	bl	__ab_approximation_31_256
 
 	eor	x0, x1, #256		// pointer to dst |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c0,csp,x0
+#endif
 	bl	__smul_256_n_shift_by_31
 	mov	x16, x12			// corrected |f0|
 	mov	x17, x13			// corrected |g0|
 
 	mov	x12, x14			// |f1|
 	mov	x13, x15			// |g1|
-	add	x0, x0, #8*4	// pointer to destination |b|
+	add	x0,x0,#8*4
 	bl	__smul_256_n_shift_by_31
 
-	add	x0, x0, #8*4	// pointer to destination |u|
+	add	x0,x0,#8*4
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	str	x22, [x0,#8*4]
 
 	mov	x16, x12			// corrected |f1|
 	mov	x17, x13			// corrected |g1|
-	add	x0, x0, #8*5	// pointer to destination |v|
+	add	x0,x0,#8*5
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	stp	x22, x22, [x0,#8*4]
 	stp	x22, x22, [x0,#8*6]
 	eor	x1, x1, #256		// flip-flop src |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c1,csp,x1
+#endif
 	bl	__ab_approximation_31_256
 
 	eor	x0, x1, #256		// pointer to dst |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c0,csp,x0
+#endif
 	bl	__smul_256_n_shift_by_31
 	mov	x16, x12			// corrected |f0|
 	mov	x17, x13			// corrected |g0|
 
 	mov	x12, x14			// |f1|
 	mov	x13, x15			// |g1|
-	add	x0, x0, #8*4	// pointer to destination |b|
+	add	x0,x0,#8*4
 	bl	__smul_256_n_shift_by_31
 
-	add	x0, x0, #8*4	// pointer to destination |u|
+	add	x0,x0,#8*4
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	str	x22, [x0,#8*4]
 
 	mov	x16, x12			// corrected |f1|
 	mov	x17, x13			// corrected |g1|
-	add	x0, x0, #8*5	// pointer to destination |v|
+	add	x0,x0,#8*5
 	bl	__smul_256x63
 	bl	__smul_512x63_tail
 	eor	x1, x1, #256		// flip-flop src |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c1,csp,x1
+#endif
 	bl	__ab_approximation_31_256
 
 	eor	x0, x1, #256		// pointer to dst |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c0,csp,x0
+#endif
 	bl	__smul_256_n_shift_by_31
 	mov	x16, x12			// corrected |f0|
 	mov	x17, x13			// corrected |g0|
 
 	mov	x12, x14			// |f1|
 	mov	x13, x15			// |g1|
-	add	x0, x0, #8*4	// pointer to destination |b|
+	add	x0,x0,#8*4
 	bl	__smul_256_n_shift_by_31
 
-	add	x0, x0, #8*4	// pointer to destination |u|
+	add	x0,x0,#8*4
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	str	x22, [x0,#8*4]
 
 	mov	x16, x12			// corrected |f1|
 	mov	x17, x13			// corrected |g1|
-	add	x0, x0, #8*5	// pointer to destination |v|
+	add	x0,x0,#8*5
 	bl	__smul_256x63
 	bl	__smul_512x63_tail
 	eor	x1, x1, #256		// flip-flop src |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c1,csp,x1
+#endif
 	bl	__ab_approximation_31_256
 
 	eor	x0, x1, #256		// pointer to dst |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c0,csp,x0
+#endif
 	bl	__smul_256_n_shift_by_31
 	mov	x16, x12			// corrected |f0|
 	mov	x17, x13			// corrected |g0|
 
 	mov	x12, x14			// |f1|
 	mov	x13, x15			// |g1|
-	add	x0, x0, #8*4	// pointer to destination |b|
+	add	x0,x0,#8*4
 	bl	__smul_256_n_shift_by_31
 
-	add	x0, x0, #8*4	// pointer to destination |u|
+	add	x0,x0,#8*4
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	str	x22, [x0,#8*4]
 
 	mov	x16, x12			// corrected |f1|
 	mov	x17, x13			// corrected |g1|
-	add	x0, x0, #8*5	// pointer to destination |v|
+	add	x0,x0,#8*5
 	bl	__smul_256x63
 	bl	__smul_512x63_tail
 	eor	x1, x1, #256		// flip-flop src |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c1,csp,x1
+#endif
 	bl	__ab_approximation_31_256
 
 	eor	x0, x1, #256		// pointer to dst |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c0,csp,x0
+#endif
 	bl	__smul_256_n_shift_by_31
 	mov	x16, x12			// corrected |f0|
 	mov	x17, x13			// corrected |g0|
 
 	mov	x12, x14			// |f1|
 	mov	x13, x15			// |g1|
-	add	x0, x0, #8*4	// pointer to destination |b|
+	add	x0,x0,#8*4
 	bl	__smul_256_n_shift_by_31
 
-	add	x0, x0, #8*4	// pointer to destination |u|
+	add	x0,x0,#8*4
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	str	x22, [x0,#8*4]
 
 	mov	x16, x12			// corrected |f1|
 	mov	x17, x13			// corrected |g1|
-	add	x0, x0, #8*5	// pointer to destination |v|
+	add	x0,x0,#8*5
 	bl	__smul_256x63
 	bl	__smul_512x63_tail
 	eor	x1, x1, #256		// flip-flop src |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c1,csp,x1
+#endif
 	bl	__ab_approximation_31_256
 
 	eor	x0, x1, #256		// pointer to dst |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c0,csp,x0
+#endif
 	bl	__smul_256_n_shift_by_31
 	mov	x16, x12			// corrected |f0|
 	mov	x17, x13			// corrected |g0|
 
 	mov	x12, x14			// |f1|
 	mov	x13, x15			// |g1|
-	add	x0, x0, #8*4	// pointer to destination |b|
+	add	x0,x0,#8*4
 	bl	__smul_256_n_shift_by_31
 
-	add	x0, x0, #8*4	// pointer to destination |u|
+	add	x0,x0,#8*4
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	str	x22, [x0,#8*4]
 
 	mov	x16, x12			// corrected |f1|
 	mov	x17, x13			// corrected |g1|
-	add	x0, x0, #8*5	// pointer to destination |v|
+	add	x0,x0,#8*5
 	bl	__smul_256x63
 	bl	__smul_512x63_tail
 	eor	x1, x1, #256		// flip-flop src |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c1,csp,x1
+#endif
 	bl	__ab_approximation_31_256
 
 	eor	x0, x1, #256		// pointer to dst |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c0,csp,x0
+#endif
 	bl	__smul_256_n_shift_by_31
 	mov	x16, x12			// corrected |f0|
 	mov	x17, x13			// corrected |g0|
 
 	mov	x12, x14			// |f1|
 	mov	x13, x15			// |g1|
-	add	x0, x0, #8*4	// pointer to destination |b|
+	add	x0,x0,#8*4
 	bl	__smul_256_n_shift_by_31
 
-	add	x0, x0, #8*4	// pointer to destination |u|
+	add	x0,x0,#8*4
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	str	x22, [x0,#8*4]
 
 	mov	x16, x12			// corrected |f1|
 	mov	x17, x13			// corrected |g1|
-	add	x0, x0, #8*5	// pointer to destination |v|
+	add	x0,x0,#8*5
 	bl	__smul_256x63
 	bl	__smul_512x63_tail
 	eor	x1, x1, #256		// flip-flop src |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c1,csp,x1
+#endif
 	bl	__ab_approximation_31_256
 
 	eor	x0, x1, #256		// pointer to dst |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c0,csp,x0
+#endif
 	bl	__smul_256_n_shift_by_31
 	mov	x16, x12			// corrected |f0|
 	mov	x17, x13			// corrected |g0|
 
 	mov	x12, x14			// |f1|
 	mov	x13, x15			// |g1|
-	add	x0, x0, #8*4	// pointer to destination |b|
+	add	x0,x0,#8*4
 	bl	__smul_256_n_shift_by_31
 
-	add	x0, x0, #8*4	// pointer to destination |u|
+	add	x0,x0,#8*4
 	bl	__smul_256x63
 	adc	x22, x22, x23
 	str	x22, [x0,#8*4]
 
 	mov	x16, x12			// corrected |f1|
 	mov	x17, x13			// corrected |g1|
-	add	x0, x0, #8*5	// pointer to destination |v|
+	add	x0,x0,#8*5
 	bl	__smul_256x63
 	bl	__smul_512x63_tail
 	////////////////////////////////////////// two[!] last iterations
 	eor	x1, x1, #256		// flip-flop src |a|b|u|v|
+#ifdef	__CHERI_PURE_CAPABILITY__
+	scvalue	c1,csp,x1
+#endif
 	mov	x2, #47			// 31 + 512 % 31
 	//bl	__ab_approximation_62_256	// |a| and |b| are exact,
 	ldr	x7, [x1,#8*0]		// just load
@@ -394,7 +498,7 @@ ct_inverse_mod_256:
 	ldr	x0, [sp]			// original out_ptr
 	bl	__smul_256x63
 	bl	__smul_512x63_tail
-	ldr	x30, [x29,#8]
+	ldr	x30, [x29,#__SIZEOF_POINTER__]
 
 	smulh	x20, x7, x17		// figure out top-most limb
 	ldp	x8, x9, [x3,#8*0]
@@ -440,12 +544,12 @@ ct_inverse_mod_256:
 	stp	x6, x7, [x0,#8*6]
 
 	add	sp, sp, #1040
-	ldp	x19, x20, [x29,#16]
-	ldp	x21, x22, [x29,#32]
-	ldp	x23, x24, [x29,#48]
-	ldp	x25, x26, [x29,#64]
-	ldr	x29, [sp],#80
-	.inst	0xd50323bf
+	ldp	x19, x20, [x29,#2*__SIZEOF_POINTER__]
+	ldp	x21, x22, [x29,#4*__SIZEOF_POINTER__]
+	ldp	x23, x24, [x29,#6*__SIZEOF_POINTER__]
+	ldp	x25, x26, [x29,#8*__SIZEOF_POINTER__]
+	ldr	x29, [sp],#10*__SIZEOF_POINTER__
+	hint	#AUTI_HINT
 	ret
 .size	ct_inverse_mod_256,.-ct_inverse_mod_256
 
@@ -782,3 +886,13 @@ __inner_loop_62_256:
 
 	ret
 .size	__inner_loop_62_256,.-__inner_loop_62_256
+
+#if defined(__ARM_FEATURE_BTI_DEFAULT) || defined(__ARM_FEATURE_PAC_DEFAULT)
+.section	.note.GNU-stack,"",@progbits
+.section	.note.gnu.property,"a",@note
+	.long	4,2f-1f,5
+	.byte	0x47,0x4E,0x55,0
+1:	.long	0xc0000000,4,3
+.align  3
+2:
+#endif
