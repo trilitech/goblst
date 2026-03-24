@@ -1,5 +1,5 @@
 /*******************************************************************************
-*   (c) 2023 ECAD Labs Inc.
+*   (c) 2023-2026 ECAD Labs Inc.
 *
 *  Licensed under the Apache License, Version 2.0 (the "License");
 *  you may not use this file except in compliance with the License.
@@ -17,13 +17,11 @@
 package minpk
 
 import (
-	"bytes"
 	"crypto"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
-	"sort"
 
 	blst "github.com/ecadlabs/goblst"
 )
@@ -36,6 +34,7 @@ func GenerateKey(rand io.Reader) (*PrivateKey, error) {
 		return nil, fmt.Errorf("blst: %w", err)
 	}
 	s, err := blst.GenerateKey(buf[:])
+	clear(buf[:])
 	if err != nil {
 		return nil, err
 	}
@@ -238,13 +237,12 @@ func (pairs pubMsgPairs) Index(i int) blst.PkMsgPairG2 {
 }
 
 func hasDuplicates(msgs [][]byte) bool {
-	sort.Slice(msgs, func(i, j int) bool { return bytes.Compare(msgs[i], msgs[j]) < 0 })
-	var prev []byte
+	idx := make(map[string]struct{})
 	for _, m := range msgs {
-		if prev != nil && bytes.Equal(prev, m) {
+		if _, ok := idx[string(m)]; ok {
 			return true
 		}
-		prev = m
+		idx[string(m)] = struct{}{}
 	}
 	return false
 }

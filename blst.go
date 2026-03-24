@@ -1,5 +1,5 @@
 /*******************************************************************************
-*   (c) 2023 ECAD Labs Inc.
+*   (c) 2023-2026 ECAD Labs Inc.
 *
 *  Licensed under the Apache License, Version 2.0 (the "License");
 *  you may not use this file except in compliance with the License.
@@ -113,6 +113,9 @@ func ScalarFromLEBytes(data []byte) (*Scalar, error) {
 	}
 	var out scalar
 	C.blst_scalar_from_lendian(&out, (*C.uint8_t)(&data[0]))
+	if !C.blst_scalar_fr_check(&out) {
+		return nil, ErrBadScalar
+	}
 	return (*Scalar)(&out), nil
 }
 
@@ -122,6 +125,9 @@ func ScalarFromBEBytes(data []byte) (*Scalar, error) {
 	}
 	var out scalar
 	C.blst_scalar_from_bendian(&out, (*C.uint8_t)(&data[0]))
+	if !C.blst_scalar_fr_check(&out) {
+		return nil, ErrBadScalar
+	}
 	return (*Scalar)(&out), nil
 }
 
@@ -266,6 +272,10 @@ func (sig *P1Affine) CoreAggregateVerify(validate_sig bool, items PkMsgPairsG1, 
 	if items.Len() == 0 {
 		return errors.New("blst: zero arguments")
 	}
+	if validate_sig && !sig.IsInG1() {
+		return ErrPointNotInGroup
+	}
+
 	pairings := make([]*Pairing, items.Len())
 	for i := range pairings {
 		pairings[i] = NewPairing(hash, suite)
@@ -290,14 +300,10 @@ func (sig *P1Affine) CoreAggregateVerify(validate_sig bool, items PkMsgPairsG1, 
 		}
 	}
 
-	switch {
-	case validate_sig && !sig.IsInG1():
-		return ErrPointNotInGroup
-	case !acc.FinalVerify(gtsig):
+	if !acc.FinalVerify(gtsig) {
 		return ErrVerifyFail
-	default:
-		return nil
 	}
+	return nil
 }
 
 func (sig *P1Affine) CoreVerify(validate_sig bool, pub *P2Affine, validate_pub bool, msg []byte, hash bool, suite []byte, aug []byte) error {
@@ -379,6 +385,10 @@ func (sig *P2Affine) CoreAggregateVerify(validate_sig bool, items PkMsgPairsG2, 
 	if items.Len() == 0 {
 		return errors.New("blst: zero arguments")
 	}
+	if validate_sig && !sig.IsInG2() {
+		return ErrPointNotInGroup
+	}
+
 	pairings := make([]*Pairing, items.Len())
 	for i := range pairings {
 		pairings[i] = NewPairing(hash, suite)
@@ -403,14 +413,10 @@ func (sig *P2Affine) CoreAggregateVerify(validate_sig bool, items PkMsgPairsG2, 
 		}
 	}
 
-	switch {
-	case validate_sig && !sig.IsInG2():
-		return ErrPointNotInGroup
-	case !acc.FinalVerify(gtsig):
+	if !acc.FinalVerify(gtsig) {
 		return ErrVerifyFail
-	default:
-		return nil
 	}
+	return nil
 }
 
 func (sig *P2Affine) CoreVerify(validate_sig bool, pub *P1Affine, validate_pub bool, msg []byte, hash bool, suite []byte, aug []byte) error {
@@ -457,29 +463,43 @@ func (p *P1) AddOrDoubleAffine(other *P1Affine) {
 
 func HashToP1(msg, suite, aug []byte) *P1 {
 	var (
-		q p1
-		a *byte
+		q                        p1
+		augPtr, msgPtr, suitePtr *byte
 	)
-	if len(aug) != 0 {
-		a = &aug[0]
+	if len(msg) != 0 {
+		msgPtr = &msg[0]
 	}
-	C.blst_hash_to_g1(&q, (*C.uint8_t)(&msg[0]), C.size_t(len(msg)),
-		(*C.uint8_t)(&suite[0]), C.size_t(len(suite)),
-		(*C.uint8_t)(a), C.size_t(len(aug)))
+	if len(suite) != 0 {
+		suitePtr = &suite[0]
+	}
+	if len(aug) != 0 {
+		augPtr = &aug[0]
+	}
+	C.blst_hash_to_g1(&q,
+		(*C.uint8_t)(msgPtr), C.size_t(len(msg)),
+		(*C.uint8_t)(suitePtr), C.size_t(len(suite)),
+		(*C.uint8_t)(augPtr), C.size_t(len(aug)))
 	return (*P1)(&q)
 }
 
 func EncodeToP1(msg, suite, aug []byte) *P1 {
 	var (
-		q p1
-		a *byte
+		q                        p1
+		augPtr, msgPtr, suitePtr *byte
 	)
-	if len(aug) != 0 {
-		a = &aug[0]
+	if len(msg) != 0 {
+		msgPtr = &msg[0]
 	}
-	C.blst_encode_to_g1(&q, (*C.uint8_t)(&msg[0]), C.size_t(len(msg)),
-		(*C.uint8_t)(&suite[0]), C.size_t(len(suite)),
-		(*C.uint8_t)(a), C.size_t(len(aug)))
+	if len(suite) != 0 {
+		suitePtr = &suite[0]
+	}
+	if len(aug) != 0 {
+		augPtr = &aug[0]
+	}
+	C.blst_encode_to_g1(&q,
+		(*C.uint8_t)(msgPtr), C.size_t(len(msg)),
+		(*C.uint8_t)(suitePtr), C.size_t(len(suite)),
+		(*C.uint8_t)(augPtr), C.size_t(len(aug)))
 	return (*P1)(&q)
 }
 

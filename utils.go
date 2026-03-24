@@ -1,5 +1,5 @@
 /*******************************************************************************
-*   (c) 2023 ECAD Labs Inc.
+*   (c) 2023-2026 ECAD Labs Inc.
 *
 *  Licensed under the Apache License, Version 2.0 (the "License");
 *  you may not use this file except in compliance with the License.
@@ -24,9 +24,10 @@ import (
 )
 
 func runInParallel(n int, fn func(i int) error) error {
-	if n == 0 {
+	switch n {
+	case 0:
 		return nil
-	} else if n == 1 {
+	case 1:
 		return fn(0)
 	}
 	var (
@@ -34,11 +35,11 @@ func runInParallel(n int, fn func(i int) error) error {
 		hasErr int32
 		err    error
 	)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		wg.Add(1)
 		go func(i int) {
 			e := fn(i)
-			if atomic.CompareAndSwapInt32(&hasErr, 0, 1) {
+			if e != nil && atomic.CompareAndSwapInt32(&hasErr, 0, 1) {
 				err = e
 			}
 			wg.Done()
