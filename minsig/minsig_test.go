@@ -5,8 +5,8 @@ import (
 	"io"
 	"testing"
 
-	blst "github.com/ecadlabs/goblst"
 	"github.com/stretchr/testify/require"
+	blst "github.com/trilitech/goblst"
 	"golang.org/x/crypto/blake2b"
 )
 

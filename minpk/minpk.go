@@ -23,7 +23,7 @@ import (
 	"fmt"
 	"io"
 
-	blst "github.com/ecadlabs/goblst"
+	blst "github.com/trilitech/goblst"
 )
 
 type PrivateKey blst.Scalar
