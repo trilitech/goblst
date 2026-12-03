@@ -1,0 +1,9 @@
+goblst
+Copyright ECAD Labs Inc. (original author)
+Copyright 2026 Nomadic Labs (contributor, maintainer of this copy)
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+Changes made by Nomadic Labs are recorded in the git history of this repository.
+
+This product bundles BLST (https://github.com/supranational/blst) in blst/,
+Copyright Supranational LLC, licensed under the Apache License, Version 2.0.
