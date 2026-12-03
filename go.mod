@@ -1,4 +1,4 @@
-module github.com/ecadlabs/goblst
+module github.com/trilitech/goblst
 
 go 1.26
 

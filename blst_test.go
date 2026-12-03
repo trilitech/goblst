@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	blst "github.com/ecadlabs/goblst"
-	"github.com/ecadlabs/goblst/minpk"
-	"github.com/ecadlabs/goblst/minsig"
 	"github.com/stretchr/testify/require"
+	blst "github.com/trilitech/goblst"
+	"github.com/trilitech/goblst/minpk"
+	"github.com/trilitech/goblst/minsig"
 )
 
 func getRecords(file string) ([][][]byte, error) {
