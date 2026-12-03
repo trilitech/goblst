@@ -10,17 +10,19 @@ permissions:
 
 jobs:
   test:
-    name: test (${{ matrix.os }})
+    name: test (${{ matrix.os }}, go ${{ matrix.go }})
     strategy:
       fail-fast: false
       matrix:
         # BLST ships per-architecture assembly: cover x86_64 and arm64 (ELF and Mach-O).
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+        # Minimum version declared in go.mod, and the latest release.
+        go: ['1.26.x', stable]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ matrix.go }}
       - run: go vet ./...
       - run: go test ./...
