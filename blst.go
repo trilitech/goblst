@@ -572,12 +572,22 @@ func (p Pairing) ptr() *pairing {
 	return (*pairing)(unsafe.Pointer(&p.p[0]))
 }
 
+// NewPairing returns a pairing context. The context holds its own copy of
+// suite, stored right after the C structure as in the upstream blst binding,
+// so the caller's slice is not referenced after NewPairing returns.
 func NewPairing(hash bool, suite []byte) *Pairing {
 	size := int(C.blst_pairing_sizeof())
+	word := int(unsafe.Sizeof(uintptr(0)))
 	p := Pairing{
-		p: make([]uintptr, (size+int(unsafe.Sizeof(uintptr(0)))-1)/int(unsafe.Sizeof(uintptr(0)))),
+		p: make([]uintptr, (size+len(suite)+word-1)/word),
 	}
-	C.blst_pairing_init(p.ptr(), C.bool(hash), (*C.uint8_t)(&suite[0]), C.size_t(len(suite)))
+	var dst *C.uint8_t
+	if len(suite) != 0 {
+		tail := unsafe.Slice((*byte)(unsafe.Add(unsafe.Pointer(&p.p[0]), size)), len(suite))
+		copy(tail, suite)
+		dst = (*C.uint8_t)(&tail[0])
+	}
+	C.blst_pairing_init(p.ptr(), C.bool(hash), dst, C.size_t(len(suite)))
 	return &p
 }
 
