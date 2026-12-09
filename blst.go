@@ -462,44 +462,20 @@ func (p *P1) AddOrDoubleAffine(other *P1Affine) {
 }
 
 func HashToP1(msg, suite, aug []byte) *P1 {
-	var (
-		q                        p1
-		augPtr, msgPtr, suitePtr *byte
-	)
-	if len(msg) != 0 {
-		msgPtr = &msg[0]
-	}
-	if len(suite) != 0 {
-		suitePtr = &suite[0]
-	}
-	if len(aug) != 0 {
-		augPtr = &aug[0]
-	}
+	var q p1
 	C.blst_hash_to_g1(&q,
-		(*C.uint8_t)(msgPtr), C.size_t(len(msg)),
-		(*C.uint8_t)(suitePtr), C.size_t(len(suite)),
-		(*C.uint8_t)(augPtr), C.size_t(len(aug)))
+		ptrOrNil(msg), C.size_t(len(msg)),
+		ptrOrNil(suite), C.size_t(len(suite)),
+		ptrOrNil(aug), C.size_t(len(aug)))
 	return (*P1)(&q)
 }
 
 func EncodeToP1(msg, suite, aug []byte) *P1 {
-	var (
-		q                        p1
-		augPtr, msgPtr, suitePtr *byte
-	)
-	if len(msg) != 0 {
-		msgPtr = &msg[0]
-	}
-	if len(suite) != 0 {
-		suitePtr = &suite[0]
-	}
-	if len(aug) != 0 {
-		augPtr = &aug[0]
-	}
+	var q p1
 	C.blst_encode_to_g1(&q,
-		(*C.uint8_t)(msgPtr), C.size_t(len(msg)),
-		(*C.uint8_t)(suitePtr), C.size_t(len(suite)),
-		(*C.uint8_t)(augPtr), C.size_t(len(aug)))
+		ptrOrNil(msg), C.size_t(len(msg)),
+		ptrOrNil(suite), C.size_t(len(suite)),
+		ptrOrNil(aug), C.size_t(len(aug)))
 	return (*P1)(&q)
 }
 
@@ -536,31 +512,30 @@ func (p *P2) AddOrDoubleAffine(other *P2Affine) {
 }
 
 func HashToP2(msg, suite, aug []byte) *P2 {
-	var (
-		q p2
-		a *byte
-	)
-	if len(aug) != 0 {
-		a = &aug[0]
-	}
-	C.blst_hash_to_g2(&q, (*C.uint8_t)(&msg[0]), C.size_t(len(msg)),
-		(*C.uint8_t)(&suite[0]), C.size_t(len(suite)),
-		(*C.uint8_t)(a), C.size_t(len(aug)))
+	var q p2
+	C.blst_hash_to_g2(&q,
+		ptrOrNil(msg), C.size_t(len(msg)),
+		ptrOrNil(suite), C.size_t(len(suite)),
+		ptrOrNil(aug), C.size_t(len(aug)))
 	return (*P2)(&q)
 }
 
 func EncodeToP2(msg, suite, aug []byte) *P2 {
-	var (
-		q p2
-		a *byte
-	)
-	if len(aug) != 0 {
-		a = &aug[0]
-	}
-	C.blst_encode_to_g2(&q, (*C.uint8_t)(&msg[0]), C.size_t(len(msg)),
-		(*C.uint8_t)(&suite[0]), C.size_t(len(suite)),
-		(*C.uint8_t)(a), C.size_t(len(aug)))
+	var q p2
+	C.blst_encode_to_g2(&q,
+		ptrOrNil(msg), C.size_t(len(msg)),
+		ptrOrNil(suite), C.size_t(len(suite)),
+		ptrOrNil(aug), C.size_t(len(aug)))
 	return (*P2)(&q)
+}
+
+// ptrOrNil returns a pointer to the first byte of b, or nil if b is empty.
+// BLST reads no byte from a nil pointer passed with a zero length.
+func ptrOrNil(b []byte) *C.uint8_t {
+	if len(b) == 0 {
+		return nil
+	}
+	return (*C.uint8_t)(&b[0])
 }
 
 // aligned memory
@@ -581,45 +556,36 @@ func NewPairing(hash bool, suite []byte) *Pairing {
 	p := Pairing{
 		p: make([]uintptr, (size+len(suite)+word-1)/word),
 	}
-	var dst *C.uint8_t
+	var dst []byte
 	if len(suite) != 0 {
-		tail := unsafe.Slice((*byte)(unsafe.Add(unsafe.Pointer(&p.p[0]), size)), len(suite))
-		copy(tail, suite)
-		dst = (*C.uint8_t)(&tail[0])
+		dst = unsafe.Slice((*byte)(unsafe.Add(unsafe.Pointer(&p.p[0]), size)), len(suite))
+		copy(dst, suite)
 	}
-	C.blst_pairing_init(p.ptr(), C.bool(hash), dst, C.size_t(len(suite)))
+	C.blst_pairing_init(p.ptr(), C.bool(hash), ptrOrNil(dst), C.size_t(len(suite)))
 	return &p
 }
 
 func (p *Pairing) AggregateInG1(pub *P1Affine, validate_pub bool, sig *P2Affine, validate_sig bool, msg, aug []byte) error {
-	var a *byte
-	if len(aug) != 0 {
-		a = &aug[0]
-	}
 	if err := C.blst_pairing_chk_n_aggr_pk_in_g1(p.ptr(),
 		(*p1Affine)(pub),
 		C.bool(validate_pub),
 		(*p2Affine)(sig),
 		C.bool(validate_sig),
-		(*C.uint8_t)(&msg[0]), C.size_t(len(msg)),
-		(*C.uint8_t)(a), C.size_t(len(aug))); err != C.BLST_SUCCESS {
+		ptrOrNil(msg), C.size_t(len(msg)),
+		ptrOrNil(aug), C.size_t(len(aug))); err != C.BLST_SUCCESS {
 		return Error(err)
 	}
 	return nil
 }
 
 func (p *Pairing) AggregateInG2(pub *P2Affine, validate_pub bool, sig *P1Affine, validate_sig bool, msg, aug []byte) error {
-	var a *byte
-	if len(aug) != 0 {
-		a = &aug[0]
-	}
 	if err := C.blst_pairing_chk_n_aggr_pk_in_g2(p.ptr(),
 		(*p2Affine)(pub),
 		C.bool(validate_pub),
 		(*p1Affine)(sig),
 		C.bool(validate_sig),
-		(*C.uint8_t)(&msg[0]), C.size_t(len(msg)),
-		(*C.uint8_t)(a), C.size_t(len(aug))); err != C.BLST_SUCCESS {
+		ptrOrNil(msg), C.size_t(len(msg)),
+		ptrOrNil(aug), C.size_t(len(aug))); err != C.BLST_SUCCESS {
 		return Error(err)
 	}
 	return nil
