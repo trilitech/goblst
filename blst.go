@@ -461,45 +461,31 @@ func (p *P1) AddOrDoubleAffine(other *P1Affine) {
 	C.blst_p1_add_or_double_affine((*p1)(p), (*p1)(p), (*p1Affine)(other))
 }
 
+// HashToP1 hashes msg to a point of G1 (RFC 9380 hash_to_curve), with the
+// domain separation tag suite and the optional prefix aug.
+//
+// RFC 9380, section 3.1, requires a non-empty domain separation tag. An empty
+// suite is accepted, but the result is not a standard hash_to_curve output.
 func HashToP1(msg, suite, aug []byte) *P1 {
-	var (
-		q                        p1
-		augPtr, msgPtr, suitePtr *byte
-	)
-	if len(msg) != 0 {
-		msgPtr = &msg[0]
-	}
-	if len(suite) != 0 {
-		suitePtr = &suite[0]
-	}
-	if len(aug) != 0 {
-		augPtr = &aug[0]
-	}
+	var q p1
 	C.blst_hash_to_g1(&q,
-		(*C.uint8_t)(msgPtr), C.size_t(len(msg)),
-		(*C.uint8_t)(suitePtr), C.size_t(len(suite)),
-		(*C.uint8_t)(augPtr), C.size_t(len(aug)))
+		ptrOrNil(msg), C.size_t(len(msg)),
+		ptrOrNil(suite), C.size_t(len(suite)),
+		ptrOrNil(aug), C.size_t(len(aug)))
 	return (*P1)(&q)
 }
 
+// EncodeToP1 encodes msg to a point of G1 (RFC 9380 encode_to_curve), with
+// the domain separation tag suite and the optional prefix aug.
+//
+// RFC 9380, section 3.1, requires a non-empty domain separation tag. An empty
+// suite is accepted, but the result is not a standard hash_to_curve output.
 func EncodeToP1(msg, suite, aug []byte) *P1 {
-	var (
-		q                        p1
-		augPtr, msgPtr, suitePtr *byte
-	)
-	if len(msg) != 0 {
-		msgPtr = &msg[0]
-	}
-	if len(suite) != 0 {
-		suitePtr = &suite[0]
-	}
-	if len(aug) != 0 {
-		augPtr = &aug[0]
-	}
+	var q p1
 	C.blst_encode_to_g1(&q,
-		(*C.uint8_t)(msgPtr), C.size_t(len(msg)),
-		(*C.uint8_t)(suitePtr), C.size_t(len(suite)),
-		(*C.uint8_t)(augPtr), C.size_t(len(aug)))
+		ptrOrNil(msg), C.size_t(len(msg)),
+		ptrOrNil(suite), C.size_t(len(suite)),
+		ptrOrNil(aug), C.size_t(len(aug)))
 	return (*P1)(&q)
 }
 
@@ -535,32 +521,41 @@ func (p *P2) AddOrDoubleAffine(other *P2Affine) {
 	C.blst_p2_add_or_double_affine((*p2)(p), (*p2)(p), (*p2Affine)(other))
 }
 
+// HashToP2 hashes msg to a point of G2 (RFC 9380 hash_to_curve), with the
+// domain separation tag suite and the optional prefix aug.
+//
+// RFC 9380, section 3.1, requires a non-empty domain separation tag. An empty
+// suite is accepted, but the result is not a standard hash_to_curve output.
 func HashToP2(msg, suite, aug []byte) *P2 {
-	var (
-		q p2
-		a *byte
-	)
-	if len(aug) != 0 {
-		a = &aug[0]
-	}
-	C.blst_hash_to_g2(&q, (*C.uint8_t)(&msg[0]), C.size_t(len(msg)),
-		(*C.uint8_t)(&suite[0]), C.size_t(len(suite)),
-		(*C.uint8_t)(a), C.size_t(len(aug)))
+	var q p2
+	C.blst_hash_to_g2(&q,
+		ptrOrNil(msg), C.size_t(len(msg)),
+		ptrOrNil(suite), C.size_t(len(suite)),
+		ptrOrNil(aug), C.size_t(len(aug)))
 	return (*P2)(&q)
 }
 
+// EncodeToP2 encodes msg to a point of G2 (RFC 9380 encode_to_curve), with
+// the domain separation tag suite and the optional prefix aug.
+//
+// RFC 9380, section 3.1, requires a non-empty domain separation tag. An empty
+// suite is accepted, but the result is not a standard hash_to_curve output.
 func EncodeToP2(msg, suite, aug []byte) *P2 {
-	var (
-		q p2
-		a *byte
-	)
-	if len(aug) != 0 {
-		a = &aug[0]
-	}
-	C.blst_encode_to_g2(&q, (*C.uint8_t)(&msg[0]), C.size_t(len(msg)),
-		(*C.uint8_t)(&suite[0]), C.size_t(len(suite)),
-		(*C.uint8_t)(a), C.size_t(len(aug)))
+	var q p2
+	C.blst_encode_to_g2(&q,
+		ptrOrNil(msg), C.size_t(len(msg)),
+		ptrOrNil(suite), C.size_t(len(suite)),
+		ptrOrNil(aug), C.size_t(len(aug)))
 	return (*P2)(&q)
+}
+
+// ptrOrNil returns a pointer to the first byte of b, or nil if b is empty.
+// BLST reads no byte from a nil pointer passed with a zero length.
+func ptrOrNil(b []byte) *C.uint8_t {
+	if len(b) == 0 {
+		return nil
+	}
+	return (*C.uint8_t)(&b[0])
 }
 
 // aligned memory
@@ -572,44 +567,48 @@ func (p Pairing) ptr() *pairing {
 	return (*pairing)(unsafe.Pointer(&p.p[0]))
 }
 
+// NewPairing returns a pairing context. The context holds its own copy of
+// suite, stored right after the C structure as in the upstream blst binding,
+// so the caller's slice is not referenced after NewPairing returns.
+//
+// RFC 9380, section 3.1, requires a non-empty domain separation tag. An empty
+// suite is accepted, but the result is not a standard hash_to_curve output.
 func NewPairing(hash bool, suite []byte) *Pairing {
 	size := int(C.blst_pairing_sizeof())
+	word := int(unsafe.Sizeof(uintptr(0)))
 	p := Pairing{
-		p: make([]uintptr, (size+int(unsafe.Sizeof(uintptr(0)))-1)/int(unsafe.Sizeof(uintptr(0)))),
+		p: make([]uintptr, (size+len(suite)+word-1)/word),
 	}
-	C.blst_pairing_init(p.ptr(), C.bool(hash), (*C.uint8_t)(&suite[0]), C.size_t(len(suite)))
+	var dst []byte
+	if len(suite) != 0 {
+		dst = unsafe.Slice((*byte)(unsafe.Add(unsafe.Pointer(&p.p[0]), size)), len(suite))
+		copy(dst, suite)
+	}
+	C.blst_pairing_init(p.ptr(), C.bool(hash), ptrOrNil(dst), C.size_t(len(suite)))
 	return &p
 }
 
 func (p *Pairing) AggregateInG1(pub *P1Affine, validate_pub bool, sig *P2Affine, validate_sig bool, msg, aug []byte) error {
-	var a *byte
-	if len(aug) != 0 {
-		a = &aug[0]
-	}
 	if err := C.blst_pairing_chk_n_aggr_pk_in_g1(p.ptr(),
 		(*p1Affine)(pub),
 		C.bool(validate_pub),
 		(*p2Affine)(sig),
 		C.bool(validate_sig),
-		(*C.uint8_t)(&msg[0]), C.size_t(len(msg)),
-		(*C.uint8_t)(a), C.size_t(len(aug))); err != C.BLST_SUCCESS {
+		ptrOrNil(msg), C.size_t(len(msg)),
+		ptrOrNil(aug), C.size_t(len(aug))); err != C.BLST_SUCCESS {
 		return Error(err)
 	}
 	return nil
 }
 
 func (p *Pairing) AggregateInG2(pub *P2Affine, validate_pub bool, sig *P1Affine, validate_sig bool, msg, aug []byte) error {
-	var a *byte
-	if len(aug) != 0 {
-		a = &aug[0]
-	}
 	if err := C.blst_pairing_chk_n_aggr_pk_in_g2(p.ptr(),
 		(*p2Affine)(pub),
 		C.bool(validate_pub),
 		(*p1Affine)(sig),
 		C.bool(validate_sig),
-		(*C.uint8_t)(&msg[0]), C.size_t(len(msg)),
-		(*C.uint8_t)(a), C.size_t(len(aug))); err != C.BLST_SUCCESS {
+		ptrOrNil(msg), C.size_t(len(msg)),
+		ptrOrNil(aug), C.size_t(len(aug))); err != C.BLST_SUCCESS {
 		return Error(err)
 	}
 	return nil
