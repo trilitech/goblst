@@ -14,6 +14,12 @@ vendor:
 		echo "blst/ is not at commit ${BLST_COMMIT}"; \
 		exit 1; \
 	fi
+	@# Fails if upstream moves or deletes tag ${BLST_VERSION}: re-check the
+	@# release before changing BLST_VERSION or BLST_COMMIT.
+	@if [ "$$(git -C blst rev-parse --verify "refs/tags/${BLST_VERSION}^{commit}")" != "${BLST_COMMIT}" ]; then \
+		echo "tag ${BLST_VERSION} does not point to commit ${BLST_COMMIT}"; \
+		exit 1; \
+	fi
 	rm -fr blst/.git blst/.github blst/go.mod
 	cd blst/bindings && rm -r c# emscripten go java node.js python rust zig
 
