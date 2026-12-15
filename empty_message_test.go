@@ -14,11 +14,15 @@ import (
 	"github.com/trilitech/goblst/minsig"
 )
 
+// TestNewPairingEmptyTag checks only that an empty tag does not panic. An
+// empty tag is not standard (RFC 9380, section 3.1); see NewPairing.
 func TestNewPairingEmptyTag(t *testing.T) {
 	require.NotPanics(t, func() { blst.NewPairing(true, nil) })
 	require.NotPanics(t, func() { blst.NewPairing(true, []byte{}) })
 }
 
+// TestHashEmptyInputs checks only that empty inputs do not panic. An empty
+// suite is not standard (RFC 9380, section 3.1); see HashToP1.
 func TestHashEmptyInputs(t *testing.T) {
 	require.NotPanics(t, func() { blst.HashToP1(nil, nil, nil) })
 	require.NotPanics(t, func() { blst.EncodeToP1(nil, nil, nil) })

@@ -461,6 +461,11 @@ func (p *P1) AddOrDoubleAffine(other *P1Affine) {
 	C.blst_p1_add_or_double_affine((*p1)(p), (*p1)(p), (*p1Affine)(other))
 }
 
+// HashToP1 hashes msg to a point of G1 (RFC 9380 hash_to_curve), with the
+// domain separation tag suite and the optional prefix aug.
+//
+// RFC 9380, section 3.1, requires a non-empty domain separation tag. An empty
+// suite is accepted, but the result is not a standard hash_to_curve output.
 func HashToP1(msg, suite, aug []byte) *P1 {
 	var q p1
 	C.blst_hash_to_g1(&q,
@@ -470,6 +475,11 @@ func HashToP1(msg, suite, aug []byte) *P1 {
 	return (*P1)(&q)
 }
 
+// EncodeToP1 encodes msg to a point of G1 (RFC 9380 encode_to_curve), with
+// the domain separation tag suite and the optional prefix aug.
+//
+// RFC 9380, section 3.1, requires a non-empty domain separation tag. An empty
+// suite is accepted, but the result is not a standard hash_to_curve output.
 func EncodeToP1(msg, suite, aug []byte) *P1 {
 	var q p1
 	C.blst_encode_to_g1(&q,
@@ -511,6 +521,11 @@ func (p *P2) AddOrDoubleAffine(other *P2Affine) {
 	C.blst_p2_add_or_double_affine((*p2)(p), (*p2)(p), (*p2Affine)(other))
 }
 
+// HashToP2 hashes msg to a point of G2 (RFC 9380 hash_to_curve), with the
+// domain separation tag suite and the optional prefix aug.
+//
+// RFC 9380, section 3.1, requires a non-empty domain separation tag. An empty
+// suite is accepted, but the result is not a standard hash_to_curve output.
 func HashToP2(msg, suite, aug []byte) *P2 {
 	var q p2
 	C.blst_hash_to_g2(&q,
@@ -520,6 +535,11 @@ func HashToP2(msg, suite, aug []byte) *P2 {
 	return (*P2)(&q)
 }
 
+// EncodeToP2 encodes msg to a point of G2 (RFC 9380 encode_to_curve), with
+// the domain separation tag suite and the optional prefix aug.
+//
+// RFC 9380, section 3.1, requires a non-empty domain separation tag. An empty
+// suite is accepted, but the result is not a standard hash_to_curve output.
 func EncodeToP2(msg, suite, aug []byte) *P2 {
 	var q p2
 	C.blst_encode_to_g2(&q,
@@ -550,6 +570,9 @@ func (p Pairing) ptr() *pairing {
 // NewPairing returns a pairing context. The context holds its own copy of
 // suite, stored right after the C structure as in the upstream blst binding,
 // so the caller's slice is not referenced after NewPairing returns.
+//
+// RFC 9380, section 3.1, requires a non-empty domain separation tag. An empty
+// suite is accepted, but the result is not a standard hash_to_curve output.
 func NewPairing(hash bool, suite []byte) *Pairing {
 	size := int(C.blst_pairing_sizeof())
 	word := int(unsafe.Sizeof(uintptr(0)))
